@@ -31,7 +31,6 @@ from sqlalchemy.ext.declarative import declarative_base
 
 from .base import CustomBase
 
-
 Base = declarative_base(cls=CustomBase)
 metadata = Base.metadata
 
@@ -1348,6 +1347,8 @@ t_v_datacollection_summary = Table(
             "Still",
             "SSX-Chip",
             "SSX-Jet",
+            "LineScan",
+            "GphNative",
         ),
     ),
     Column("DataCollectionGroup_startTime", DateTime),
@@ -1693,6 +1694,8 @@ t_v_datacollection_summary_datacollectiongroup = Table(
             "Still",
             "SSX-Chip",
             "SSX-Jet",
+            "LineScan",
+            "GphNative",
         ),
     ),
     Column("DataCollectionGroup_startTime", DateTime),
@@ -2002,7 +2005,7 @@ t_v_dewar_summary = Table(
     Column("transportValue", INTEGER(10)),
     Column("trackingNumberToSynchrotron", String(30)),
     Column("trackingNumberFromSynchrotron", String(30)),
-    Column("type", Enum("Dewar", "Toolbox"), server_default=text("'Dewar'")),
+    Column("type", Enum("Dewar", "Toolbox", "Other"), server_default=text("'Dewar'")),
     Column("isReimbursed", TINYINT(1), server_default=text("'0'")),
     Column("sessionId", INTEGER(10), server_default=text("'0'")),
     Column("beamlineName", String(45)),
@@ -2735,7 +2738,9 @@ t_v_tracking_shipment_history = Table(
     Column("Dewar_firstExperimentId", INTEGER(10)),
     Column("Dewar_trackingNumberToSynchrotron", String(30)),
     Column("Dewar_trackingNumberFromSynchrotron", String(30)),
-    Column("Dewar_type", Enum("Dewar", "Toolbox"), server_default=text("'Dewar'")),
+    Column(
+        "Dewar_type", Enum("Dewar", "Toolbox", "Other"), server_default=text("'Dewar'")
+    ),
     Column("Shipping_shippingId", INTEGER(10), server_default=text("'0'")),
     Column("Shipping_proposalId", INTEGER(10), server_default=text("'0'")),
     Column("Shipping_shippingName", String(45)),
@@ -4683,7 +4688,9 @@ class Dewar(Base):
     trackingNumberFromSynchrotron = Column(String(30))
     facilityCode = Column(String(20), comment="Unique barcode assigned to each dewar")
     type = Column(
-        Enum("Dewar", "Toolbox"), nullable=False, server_default=text("'Dewar'")
+        Enum("Dewar", "Toolbox", "Other"),
+        nullable=False,
+        server_default=text("'Dewar'"),
     )
     isReimbursed = Column(
         TINYINT(1),
@@ -5319,6 +5326,8 @@ class DataCollectionGroup(Base):
             "Still",
             "SSX-Chip",
             "SSX-Jet",
+            "LineScan",
+            "GphNative",
         )
     )
     startTime = Column(DateTime, comment="Start time of the dataCollectionGroup")
@@ -6361,6 +6370,37 @@ class SSXDataCollection(Base):
     DataCollection = relationship("DataCollection", uselist=False)
 
 
+class SSXProcessingResult(Base):
+    __tablename__ = "SSXProcessingResult"
+    __table_args__ = {"comment": "Processing Results table for SSX experiments."}
+
+    ssxProcessingResultId = Column(INTEGER(11), primary_key=True, comment="Primary key")
+    dataCollectionId = Column(
+        ForeignKey(
+            "DataCollection.dataCollectionId", ondelete="CASCADE", onupdate="CASCADE"
+        ),
+        nullable=False,
+        index=True,
+    )
+    hitRate = Column(Float)
+    indexingRate = Column(Float)
+    indexingType = Column(Enum("Preliminary", "Final"))
+    status = Column(Enum("Running", "Failed", "Success"))
+    createdTimeStamp = Column(
+        TIMESTAMP, nullable=False, server_default=text("current_timestamp()")
+    )
+    lastUpdate = Column(
+        TIMESTAMP,
+        nullable=False,
+        server_default=text("current_timestamp()"),
+        comment="last update timestamp",
+    )
+    comments = Column(String(100))
+    nbCrystals = Column(INTEGER(11), comment="Number of crystals")
+
+    DataCollection = relationship("DataCollection")
+
+
 class XRFFluorescenceMapping(Base):
     __tablename__ = "XRFFluorescenceMapping"
 
@@ -6585,6 +6625,41 @@ class PDBEntry(Base):
     authorMatch = Column(TINYINT(1))
 
     AutoProcProgram = relationship("AutoProcProgram")
+
+
+class SSXProcessingResultAttachment(Base):
+    __tablename__ = "SSXProcessingResultAttachment"
+    __table_args__ = {
+        "comment": "Processing Results attachments table for SSX experiments."
+    }
+
+    ssxProcessingResultAttachmentId = Column(
+        INTEGER(11), primary_key=True, comment="Primary key"
+    )
+    ssxProcessingResultId = Column(
+        ForeignKey(
+            "SSXProcessingResult.ssxProcessingResultId",
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        index=True,
+    )
+    fileName = Column(String(255), nullable=False)
+    filePath = Column(String(255), nullable=False)
+    fileType = Column(
+        Enum("Real-time processing results", "Processing results"), nullable=False
+    )
+    createdTimeStamp = Column(
+        TIMESTAMP, nullable=False, server_default=text("current_timestamp()")
+    )
+    lastUpdate = Column(
+        TIMESTAMP,
+        nullable=False,
+        server_default=text("current_timestamp()"),
+        comment="last update timestamp",
+    )
+
+    SSXProcessingResult = relationship("SSXProcessingResult")
 
 
 class WorkflowMesh(Base):
