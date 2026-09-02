@@ -21,7 +21,7 @@ jobs:
               name: Get latest release
               uses: pozetroninc/github-action-get-latest-release@master
               with:
-                  repository: ispyb/ispyb-database
+                  repository: hormiai76/ispyb-database
             - uses: actions/checkout@v3
             - name: Check if update required
               run: |
@@ -50,7 +50,7 @@ jobs:
                   password=password
                   database=ispyb_build
                   EOF
-                  wget https://github.com/ispyb/ispyb-database/archive/refs/tags/v${SCHEMA_VERSION}.tar.gz
+                  wget https://github.com/hormiai76/ispyb-database/archive/refs/tags/v${SCHEMA_VERSION}.tar.gz
                   tar xfz v${SCHEMA_VERSION}.tar.gz
                   ls
                   cd ispyb-database-${SCHEMA_VERSION}

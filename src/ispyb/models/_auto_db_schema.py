@@ -17,8 +17,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.mysql import (
     BIGINT,
+    ENUM,
     INTEGER,
     LONGBLOB,
+    LONGTEXT,
     MEDIUMINT,
     MEDIUMTEXT,
     SMALLINT,
@@ -991,6 +993,27 @@ class Workflow(Base):
             "MXPressR_dehydration",
             "MeshAndCollect",
             "MeshAndCollectFromFile",
+            "CalibrateKappa",
+            "CenterRotationAxis",
+            "CentreBeam",
+            "CentrePin",
+            "ChipX_collect",
+            "ChipX_collect_sections",
+            "ChipX_left_position",
+            "ChipX_right_position",
+            "DistanceCalibration",
+            "IceRingsMeshScan",
+            "MeshAndBurn",
+            "MXPressA_globalp",
+            "MXPressA_globalp_full",
+            "MXPressA_globalp_minimal",
+            "MXPressA_globalp_quick",
+            "MXPressA_HTX",
+            "MXPressF_twoMeshes",
+            "MXPressK",
+            "MXPressO_540",
+            "MXPressS",
+            "TroubleShootingWithDialog",
         )
     )
     workflowTypeId = Column(INTEGER(11))
@@ -1348,6 +1371,8 @@ t_v_datacollection_summary = Table(
             "Still",
             "SSX-Chip",
             "SSX-Jet",
+            "LineScan",
+            "GphNative",
         ),
     ),
     Column("DataCollectionGroup_startTime", DateTime),
@@ -1460,6 +1485,27 @@ t_v_datacollection_summary = Table(
             "MXPressR_dehydration",
             "MeshAndCollect",
             "MeshAndCollectFromFile",
+            "CalibrateKappa",
+            "CenterRotationAxis",
+            "CentreBeam",
+            "CentrePin",
+            "ChipX_collect",
+            "ChipX_collect_sections",
+            "ChipX_left_position",
+            "ChipX_right_position",
+            "DistanceCalibration",
+            "IceRingsMeshScan",
+            "MeshAndBurn",
+            "MXPressA_globalp",
+            "MXPressA_globalp_full",
+            "MXPressA_globalp_minimal",
+            "MXPressA_globalp_quick",
+            "MXPressA_HTX",
+            "MXPressF_twoMeshes",
+            "MXPressK",
+            "MXPressO_540",
+            "MXPressS",
+            "TroubleShootingWithDialog",
         ),
     ),
     Column("Workflow_status", String(255)),
@@ -1693,6 +1739,8 @@ t_v_datacollection_summary_datacollectiongroup = Table(
             "Still",
             "SSX-Chip",
             "SSX-Jet",
+            "LineScan",
+            "GphNative",
         ),
     ),
     Column("DataCollectionGroup_startTime", DateTime),
@@ -1777,6 +1825,27 @@ t_v_datacollection_summary_datacollectiongroup = Table(
             "MXPressR_dehydration",
             "MeshAndCollect",
             "MeshAndCollectFromFile",
+            "CalibrateKappa",
+            "CenterRotationAxis",
+            "CentreBeam",
+            "CentrePin",
+            "ChipX_collect",
+            "ChipX_collect_sections",
+            "ChipX_left_position",
+            "ChipX_right_position",
+            "DistanceCalibration",
+            "IceRingsMeshScan",
+            "MeshAndBurn",
+            "MXPressA_globalp",
+            "MXPressA_globalp_full",
+            "MXPressA_globalp_minimal",
+            "MXPressA_globalp_quick",
+            "MXPressA_HTX",
+            "MXPressF_twoMeshes",
+            "MXPressK",
+            "MXPressO_540",
+            "MXPressS",
+            "TroubleShootingWithDialog",
         ),
     ),
     Column("Workflow_status", String(255)),
@@ -2713,7 +2782,7 @@ t_v_session = Table(
         "BLSession_lastUpdate", TIMESTAMP, server_default=text("'0000-00-00 00:00:00'")
     ),
     Column("BLSession_protectedData", String(1024)),
-    Column("Proposal_title", String(200)),
+    Column("Proposal_title", String(2000)),
     Column("Proposal_proposalCode", String(45)),
     Column("Proposal_ProposalNumber", String(45)),
     Column("Proposal_ProposalType", String(2)),
@@ -3440,6 +3509,41 @@ class BufferHasAdditive(Base):
     MeasurementUnit = relationship("MeasurementUnit")
 
 
+class DataDeletionRequest(Base):
+    __tablename__ = "DataDeletionRequest"
+
+    dataDeletionRequestId = Column(INTEGER(10), primary_key=True)
+    startDate = Column(Date)
+    endDate = Column(Date)
+    comments = Column(String(2000))
+    status = Column(
+        Enum("APPROVED", "COMPLETED", "FAILED", "PROCESSING", "REJECTED", "REQUESTED"),
+        nullable=False,
+        index=True,
+        server_default=text("'REQUESTED'"),
+    )
+    requestedBy = Column(ForeignKey("Person.personId"), nullable=False, index=True)
+    approvedBy = Column(ForeignKey("Person.personId"), index=True)
+    created = Column(
+        TIMESTAMP, nullable=False, server_default=text("current_timestamp()")
+    )
+    updated = Column(
+        TIMESTAMP,
+        nullable=False,
+        server_default=text("current_timestamp() ON UPDATE current_timestamp()"),
+    )
+    approvalDate = Column(TIMESTAMP)
+    completedDate = Column(TIMESTAMP)
+    deletionReport = Column(LONGTEXT)
+
+    Person = relationship(
+        "Person", primaryjoin="DataDeletionRequest.approvedBy == Person.personId"
+    )
+    Person1 = relationship(
+        "Person", primaryjoin="DataDeletionRequest.requestedBy == Person.personId"
+    )
+
+
 class MXMRRun(Base):
     __tablename__ = "MXMRRun"
 
@@ -3719,7 +3823,7 @@ class Proposal(Base):
         index=True,
         server_default=text("0"),
     )
-    title = Column(VARCHAR(200))
+    title = Column(VARCHAR(2000))
     proposalCode = Column(String(45))
     proposalNumber = Column(String(45))
     proposalType = Column(String(2), comment="Proposal type: MX, BX")
@@ -4379,6 +4483,35 @@ class Crystal(Base):
 
     DiffractionPlan = relationship("DiffractionPlan")
     Protein = relationship("Protein")
+
+
+class DataDeletionRequestHasBLSession(Base):
+    __tablename__ = "DataDeletionRequestHasBLSession"
+    __table_args__ = (
+        Index(
+            "DataDeletionRequestHasBLSession_UNIQUE",
+            "sessionId",
+            "dataDeletionRequestId",
+            unique=True,
+        ),
+    )
+
+    dataDeletionRequestHasBLSessionId = Column(INTEGER(10), primary_key=True)
+    dataDeletionRequestId = Column(
+        ForeignKey("DataDeletionRequest.dataDeletionRequestId"),
+        nullable=False,
+        index=True,
+    )
+    sessionId = Column(ForeignKey("BLSession.sessionId"), nullable=False, index=True)
+    deleted = Column(TINYINT(1), nullable=False, server_default=text("0"))
+    lastModified = Column(
+        TIMESTAMP,
+        nullable=False,
+        server_default=text("current_timestamp() ON UPDATE current_timestamp()"),
+    )
+
+    DataDeletionRequest = relationship("DataDeletionRequest")
+    BLSession = relationship("BLSession")
 
 
 class DewarRegistry(Base):
@@ -5319,6 +5452,8 @@ class DataCollectionGroup(Base):
             "Still",
             "SSX-Chip",
             "SSX-Jet",
+            "LineScan",
+            "GphNative",
         )
     )
     startTime = Column(DateTime, comment="Start time of the dataCollectionGroup")
@@ -6261,10 +6396,10 @@ class Image(Base):
 
     imageId = Column(INTEGER(10), primary_key=True)
     dataCollectionId = Column(
-        ForeignKey("DataCollection.dataCollectionId", ondelete="CASCADE"),
         ForeignKey(
             "DataCollection.dataCollectionId", ondelete="CASCADE", onupdate="CASCADE"
         ),
+        ForeignKey("DataCollection.dataCollectionId", ondelete="CASCADE"),
         nullable=False,
         index=True,
         server_default=text("0"),
@@ -6359,6 +6494,37 @@ class SSXDataCollection(Base):
     experimentName = Column(String(255))
 
     DataCollection = relationship("DataCollection", uselist=False)
+
+
+class SSXProcessingResult(Base):
+    __tablename__ = "SSXProcessingResult"
+    __table_args__ = {"comment": "Processing Results table for SSX experiments."}
+
+    ssxProcessingResultId = Column(INTEGER(11), primary_key=True, comment="Primary key")
+    dataCollectionId = Column(
+        ForeignKey(
+            "DataCollection.dataCollectionId", ondelete="CASCADE", onupdate="CASCADE"
+        ),
+        nullable=False,
+        index=True,
+    )
+    hitRate = Column(Float)
+    indexingRate = Column(Float)
+    indexingType = Column(Enum("Preliminary", "Final"))
+    status = Column(Enum("Running", "Failed", "Success"))
+    createdTimeStamp = Column(
+        TIMESTAMP, nullable=False, server_default=text("current_timestamp()")
+    )
+    lastUpdate = Column(
+        TIMESTAMP,
+        nullable=False,
+        server_default=text("current_timestamp()"),
+        comment="last update timestamp",
+    )
+    comments = Column(String(100))
+    nbCrystals = Column(INTEGER(11), comment="Number of crystals")
+
+    DataCollection = relationship("DataCollection")
 
 
 class XRFFluorescenceMapping(Base):
@@ -6585,6 +6751,41 @@ class PDBEntry(Base):
     authorMatch = Column(TINYINT(1))
 
     AutoProcProgram = relationship("AutoProcProgram")
+
+
+class SSXProcessingResultAttachment(Base):
+    __tablename__ = "SSXProcessingResultAttachment"
+    __table_args__ = {
+        "comment": "Processing Results attachments table for SSX experiments."
+    }
+
+    ssxProcessingResultAttachmentId = Column(
+        INTEGER(11), primary_key=True, comment="Primary key"
+    )
+    ssxProcessingResultId = Column(
+        ForeignKey(
+            "SSXProcessingResult.ssxProcessingResultId",
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        index=True,
+    )
+    fileName = Column(String(255), nullable=False)
+    filePath = Column(String(255), nullable=False)
+    fileType = Column(
+        ENUM("Real-time processing results", "Processing results"), nullable=False
+    )
+    createdTimeStamp = Column(
+        TIMESTAMP, nullable=False, server_default=text("current_timestamp()")
+    )
+    lastUpdate = Column(
+        TIMESTAMP,
+        nullable=False,
+        server_default=text("current_timestamp()"),
+        comment="last update timestamp",
+    )
+
+    SSXProcessingResult = relationship("SSXProcessingResult")
 
 
 class WorkflowMesh(Base):
